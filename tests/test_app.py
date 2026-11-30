@@ -38,6 +38,15 @@ class SmartyHubAppTests(unittest.TestCase):
             data={"email": "student@example.test", "password": "test-password"},
         )
 
+    def test_health_endpoints_are_public_and_include_security_headers(self):
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "ok", "database": "ok"})
+        self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
+        alias_response = self.client.get("/health")
+        self.assertEqual(alias_response.status_code, 200)
+
     def test_registration_login_and_career_recommendation(self):
         response = self.register_and_login()
         self.assertEqual(response.status_code, 302)
