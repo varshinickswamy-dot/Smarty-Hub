@@ -15,6 +15,7 @@ from reportlab.lib import colors
 from reportlab.lib.units import inch
 
 from dotenv import load_dotenv
+from sqlalchemy import text
 from PIL import Image as PILImage
 from io import BytesIO
 from math import isfinite
@@ -659,6 +660,36 @@ def admin():
     if current_user.role != "admin":
         return "Access Denied"
     return render_template("admin.html", users=User.query.all())
+
+# --------------------------------------------------
+# HEALTH CHECK
+# --------------------------------------------------
+
+@app.route("/healthz", methods=["GET"])
+@app.route("/health", methods=["GET"])
+def health_check():
+    """Unauthenticated platform health probe; returns 503 if the database is down."""
+    try:
+        db.session.execute(text("SELECT 1"))
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Health check database probe failed")
+        return jsonify({"status": "unhealthy", "database": "unavailable"}), 503
+
+    return jsonify({"status": "ok", "database": "ok"}), 200
+
+
+@app.after_request
+def add_security_headers(response):
+    """Apply safe baseline headers without breaking the existing inline UI scripts."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if os.environ.get("APP_ENV", "development").lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
 
 # --------------------------------------------------
 # RUN
