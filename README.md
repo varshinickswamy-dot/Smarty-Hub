@@ -138,6 +138,7 @@ administration workflow.
 | `GET`, `POST` | `/resume` | Authenticated resume form and PDF generation |
 | `GET` | `/timetable` | Authenticated study timer |
 | `GET` | `/admin` | Admin-only user listing |
+| `GET` | `/healthz`, `/health` | Public health probe (checks database connectivity) |
 
 The chat endpoint accepts JSON such as `{"msg":"What careers are in science?"}`
 and returns `{"reply":"..."}`. Invalid JSON or messages return a JSON error
@@ -159,6 +160,22 @@ Deploy on a supported Linux host with Python 3.12:
    ```
 
 Use PostgreSQL rather than a local SQLite file for multi-instance deployments.
+On Render, configure `APP_ENV=production`, a long random `SECRET_KEY`, and
+`DATABASE_URL` pointing to a managed PostgreSQL database. Do not use the default
+SQLite fallback for a production service: Render's ordinary service filesystem
+is ephemeral, so local database writes can be lost on restart or redeploy.
+
+Resume PDFs and uploaded profile photos are written to `reports/` and
+`uploads/`. These files also need persistent storage: attach a persistent
+disk and mount it so both folders live under that disk, or move them to
+persistent object storage before relying on them in production. A database
+alone does not preserve generated PDFs or photos.
+
+Configure Render's health-check path as `/healthz`. It is intentionally
+unauthenticated and returns HTTP 200 only when the application can query its
+database; it returns HTTP 503 when the database probe fails. You can test it
+directly at `https://YOUR-SERVICE.onrender.com/healthz`.
+
 Terminate TLS at the hosting platform or reverse proxy. The app does not
 include database migrations, automated admin provisioning, or persistent
 object-storage integration; plan these before a production rollout.
